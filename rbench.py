@@ -470,7 +470,8 @@ class RbenchHarnessSuccess:
 class RbenchHarnessMetric(Metric):
     REGEX = re.compile(
         r"^====== .+?, iteration (?P<iteration>\d+) completed in (?P<runtime>-?\d+\.\d{3}) ms "
-        r"\(gc (?P<gc>-?\d+\.\d{3}) ms, forced-gc (?P<forced_gc>-?\d+\.\d{3}) ms, cpu (?P<cpu>-?\d+\.\d{3}) ms\) ======$",
+        r"\(gc (?P<gc>-?\d+\.\d{3}) ms, forced-gc (?P<forced_gc>-?\d+\.\d{3}) ms, cpu (?P<cpu>-?\d+\.\d{3}) ms"
+        r"(?:, instructions (?P<instructions>-?\d+), cycles (?P<cycles>-?\d+))?\) ======$",
         re.MULTILINE,
     )
 
@@ -494,6 +495,15 @@ class RbenchHarnessMetric(Metric):
                     metric=group,
                     iteration=iteration,
                 )
+            # with RBENCH_COUNTERS (harness.R)
+            for group in ["instructions", "cycles"]:
+                if m[group] is not None:
+                    yield self.get_sample(
+                        float(m[group]),
+                        metric=group,
+                        unit="count",
+                        iteration=iteration,
+                    )
 
 
 def harness_default_cmd(
