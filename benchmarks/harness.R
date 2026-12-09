@@ -34,6 +34,23 @@
 # control the size of the problem. It will be run in a loop `<iterations>` times.
 #
 # One fenced block is printed per iteration.
+#
+# Hardware counters (Linux, macOS): with RBENCH_COUNTERS naming perf/counters.c
+# built as a shared object (`make -C perf counters`), each iteration also
+# reports the instructions and cycles R executed in it (Linux: user space;
+# macOS: user and kernel). Without it the output is as before.
+
+.rbench_counters <- local({
+  lib <- Sys.getenv("RBENCH_COUNTERS")
+  if (!nzchar(lib)) {
+    NULL
+  } else {
+    dll <- dyn.load(lib)[["name"]]
+    if (.C("counters_open", ok = integer(1L), PACKAGE = dll)$ok != 1L)
+      stop("RBENCH_COUNTERS: cannot open the hardware counters (perf_event_paranoid?)", call. = FALSE)
+    function() .C("counters_read", v = double(2L), PACKAGE = dll)$v
+  }
+})
 
 prepare <- function(name, size) {
   if (exists("doctor") && is.function(doctor)) {
@@ -79,22 +96,26 @@ iterate <- function(name, size, iters) {
 
     g0 <- gc.time()
     c0 <- proc.time()
+    if (!is.null(.rbench_counters)) n0 <- .rbench_counters()
     t0 <- Sys.time()
 
     execute(size)
 
     t1 <- Sys.time()
+    if (!is.null(.rbench_counters)) n1 <- .rbench_counters()
     c1 <- proc.time()
     g1 <- gc.time()
 
     cat(sprintf(
-      "====== %s, iteration %d completed in %.3f ms (gc %.3f ms, forced-gc %.3f ms, cpu %.3f ms) ======\n",
+      "====== %s, iteration %d completed in %.3f ms (gc %.3f ms, forced-gc %.3f ms, cpu %.3f ms%s) ======\n",
       name,
       it,
       as.numeric(difftime(t1, t0, units = "secs")) * 1000,
         (g1[[3L]] - g0[[3L]]) * 1000,
         forced * 1000,
-        (c1[[1L]] - c0[[1L]] + c1[[2L]] - c0[[2L]]) * 1000)
+        (c1[[1L]] - c0[[1L]] + c1[[2L]] - c0[[2L]]) * 1000,
+        if (is.null(.rbench_counters)) "" else
+          sprintf(", instructions %.0f, cycles %.0f", n1[[1L]] - n0[[1L]], n1[[2L]] - n0[[2L]]))
     )
   }
 }

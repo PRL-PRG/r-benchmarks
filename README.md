@@ -118,6 +118,17 @@ cd benchmarks/areWeFast
 R --no-echo --vanilla -f ../harness.R --args mandelbrot.R 3
 ```
 
+The harness can also count, per iteration, the instructions and cycles R
+executes: build `perf/counters.c` and name it in `RBENCH_COUNTERS`. On Linux
+they are user space only (`perf_event_open`, so `perf_event_paranoid` ≤ 2); on
+macOS user and kernel together (`proc_pid_rusage`; user space alone needs
+root there).
+```sh
+make -C perf counters
+cd benchmarks/areWeFast
+RBENCH_COUNTERS=$PWD/../../perf/counters.so R --no-echo --vanilla -f ../harness.R --args mandelbrot.R 3
+```
+
 The same effect can be achieved by using the `bench` filters:
 ```sh
 ./rbench.py --runs 1 --iteration 3 --include 'areWeFast/mandelbrot'
