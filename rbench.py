@@ -347,14 +347,15 @@ def install_packages(
     ncpus = os.cpu_count() or 1
 
     lib.mkdir(parents=True, exist_ok=True)
+    lib_r = lib.as_posix()  # in R's code: no Windows backslashes
 
     script = f"""
     repos <- getOption("repos")
     repos["CRAN"] <- "{remote}"
 
-    install.packages({packages_v}, repos = repos, Ncpus = {ncpus}, lib = "{lib}")
+    install.packages({packages_v}, repos = repos, Ncpus = {ncpus}, lib = "{lib_r}")
 
-    m <- setdiff({packages_v}, rownames(installed.packages(lib.loc = "{lib}")))
+    m <- setdiff({packages_v}, rownames(installed.packages(lib.loc = "{lib_r}")))
     if (length(m)) stop("Missing packages: ", paste(m, collapse=","))
     """
 
@@ -377,7 +378,7 @@ def get_installed_packages(
             "--no-echo",
             "--vanilla",
             "-e",
-            f"""cat(rownames(installed.packages(lib.loc = "{lib}")), sep="\\n")""",
+            f"""cat(rownames(installed.packages(lib.loc = "{lib.as_posix()}")), sep="\\n")""",
         ],
         cwd=Path.cwd(),
         inherit_env=True,
